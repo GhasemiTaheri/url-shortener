@@ -14,11 +14,13 @@ The application checks for an existing row for the common path, but the database
 
 ## Aggregate counter plus visit rows
 
-Each visit is stored for IP and timestamp analysis, while `visit_count` serves the fast statistics endpoint. The counter is updated with `visit_count + 1` in SQL, avoiding lost updates. This duplicates one fact and requires the insert and update to share a transaction, but it avoids an expensive count query on every stats request.
+Each visit is stored for IP and timestamp analysis, while the `short_url_counters` table serves the fast statistics endpoint. The counter is updated with `visit_count + 1` in SQL, avoiding lost updates. Keeping the counter separate from `short_urls` prevents analytics writes from modifying the table used for redirect lookups. This duplicates one fact and requires the visit insert and counter update to share a transaction, but it avoids an expensive count query on every stats request.
 
-## Background analytics
+## Redis-backed background analytics
 
-Middleware attaches visit recording after the redirect response is prepared, keeping the redirect path short. In-process background work can be lost when a worker crashes and can contend for database connections. A durable queue and worker should replace it when analytics durability or traffic volume requires that guarantee.
+Middleware publishes a compact visit event to a Redis Stream after the redirect response is prepared. A separate analytics worker consumes the stream and writes the visit row and aggregate counter to PostgreSQL in one transaction. This keeps PostgreSQL writes and connection usage out of the redirect request process and allows analytics workers to scale independently.
+
+The trade-off is eventual consistency: the redirect succeeds before its visit count is persisted. Redis becomes an operational dependency, so the deployment must monitor stream depth, worker lag, retries, and Redis availability. Events are acknowledged only after the PostgreSQL transaction commits; retry handling still needs idempotency if an event is processed successfully but the acknowledgement is lost.
 
 ## PostgreSQL only
 

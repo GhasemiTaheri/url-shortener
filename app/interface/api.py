@@ -1,24 +1,39 @@
 """HTTP API routes."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.service import URLCreationError, URLStorageError, create_or_get_url
-from app.application.view import get_short_url
-from app.infrastructure.database import get_session
+from app.application.service import (
+    URLCreationError,
+    URLStorageError,
+    create_or_get_url,
+)
+from app.application.view import get_short_url, get_short_url_stats
+from app.infrastructure.database import get_async_session
 from app.interface.schemas import ShortenRequest, ShortenResponse, StatsResponse
 from app.settings import settings
 
 router = APIRouter()
 
 
+@router.get("/health", include_in_schema=False)
+def health() -> dict[str, str]:
+    """Report that this API process is ready to receive traffic."""
+    return {"status": "ok"}
+
+
 @router.post(
     "/shorten", response_model=ShortenResponse, status_code=status.HTTP_201_CREATED
 )
-def shorten(payload: ShortenRequest, session: Session = Depends(get_session)):
+async def shorten(
+    payload: ShortenRequest,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+):
     try:
-        short_url = create_or_get_url(session, str(payload.long_url))
+        short_url = await create_or_get_url(session, str(payload.long_url))
     except URLCreationError as error:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -37,13 +52,15 @@ def shorten(payload: ShortenRequest, session: Session = Depends(get_session)):
 
 
 @router.get("/stats/{short_code}", response_model=StatsResponse)
-def stats(short_code: str, session: Session = Depends(get_session)):
-    short_url = get_short_url(session, short_code)
-    if short_url is None:
+async def stats(
+    short_code: str,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
+):
+    result = await get_short_url_stats(session, short_code)
+    if result is None:
         raise HTTPException(status_code=404, detail="short code not found")
-    return StatsResponse(
-        short_code=short_url.short_code, visit_count=short_url.visit_count
-    )
+    resolved_short_code, visit_count = result
+    return StatsResponse(short_code=resolved_short_code, visit_count=visit_count)
 
 
 @router.get(
@@ -51,10 +68,12 @@ def stats(short_code: str, session: Session = Depends(get_session)):
     response_class=RedirectResponse,
     status_code=status.HTTP_307_TEMPORARY_REDIRECT,
 )
-def redirect(
-    short_code: str, request: Request, session: Session = Depends(get_session)
+async def redirect(
+    short_code: str,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_async_session)],
 ):
-    short_url = get_short_url(session, short_code)
+    short_url = await get_short_url(session, short_code)
     if short_url is None:
         raise HTTPException(status_code=404, detail="short code not found")
     request.state.short_url = short_url

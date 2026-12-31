@@ -2,11 +2,11 @@
 
 ## Executive summary
 
-The current service is a sound single-instance baseline: it uses PostgreSQL as the source of truth, applies database migrations with Alembic, protects uniqueness with database constraints, and updates visit counters atomically. It is suitable for the current scope and provides a clear path to scale.
+The current service is a sound single-instance baseline: it uses PostgreSQL as the source of truth, applies database migrations with Alembic, protects uniqueness with database constraints, and updates visit counters atomically. Aggregate counters are stored in a dedicated `short_url_counters` table so redirect lookups do not update rows in `short_urls`. Redirect records use a 30-minute sliding Redis TTL, statistics use a short TTL cache, and redirect analytics use a Redis Stream with a separate worker. The service is suitable for the current scope and provides a clear path to scale.
 
 The V1 load test identified the first capacity boundary. With one API container limited to 1 CPU and 1 GiB RAM, and with a SQLAlchemy pool of 10 connections plus 10 overflow connections, the service handled 100 RPS successfully. At 200 RPS it became saturated, achieved 154.86 RPS, and returned 87.89% errors because of connection-pool timeouts. The 400 RPS run could not provide a valid measurement because its setup request timed out.
 
-My recommendation is to improve the redirect path first, then scale the API horizontally. The most important change is to move visit analytics out of the API request process and into a durable queue with separate workers. This will protect redirect latency and prevent every redirect from competing directly for application and database connections.
+The first redirect-path improvements are now applied: redirect reads are cached, analytics are published to a Redis Stream, and a separate worker batches the PostgreSQL writes. The next step is to measure the worker backlog and cache behavior under sustained load, then scale the API horizontally without exceeding the PostgreSQL connection budget.
 
 ## 1. Multi-instance deployment
 
@@ -42,9 +42,9 @@ PostgreSQL would remain the authoritative store for short URLs, visit records, a
 | Concern | Current implementation | Recommended future design |
 |---|---|---|
 | URL and visit data | PostgreSQL | Shared managed PostgreSQL with backups, monitoring, and an agreed connection budget |
-| Redirect analytics | In-process FastAPI background task | Durable external queue with retries and dead-letter handling |
+| Redirect analytics | Redis Stream and separate worker | Managed Redis or another durable queue with retries and dead-letter handling |
 | Analytics processing | API process | Separate worker service that batches visit writes and counter updates |
-| Redirect lookup | PostgreSQL on each request | Redis or edge/CDN cache for stable short-code mappings |
+| Redirect lookup | Redis cache with PostgreSQL fallback | Add edge/CDN caching for globally popular links |
 | Configuration and secrets | Environment-based configuration | Managed secret and configuration service in deployed environments |
 | Observability | Container/application output | Centralized logs, metrics, dashboards, and alerting |
 
@@ -64,7 +64,7 @@ The main multi-instance risks and controls are:
 
 - **Connection exhaustion:** use bounded pools, pool timeouts, monitoring, and a deployment-wide connection budget.
 - **Hot rows for popular links:** stop incrementing a popular URL's counter synchronously for every redirect; batch analytics updates.
-- **Lost background work:** replace in-process background tasks with a durable queue and retry policy.
+- **Lost analytics work:** monitor Redis persistence, consumer lag, and pending events; use a retry and dead-letter policy.
 - **Duplicate visits after retries:** add event IDs or idempotency keys when analytics must not count the same event twice.
 - **Cache inconsistency:** short codes are currently immutable, so cache invalidation is simple. Any future edit or delete feature must define invalidation behavior.
 - **Migration races:** apply migrations once during deployment, never concurrently from every API instance.
@@ -76,13 +76,13 @@ For a campaign expected to generate several thousand requests per second, I woul
 
 ### Recommended decisions
 
-#### 1. Protect the redirect path
+#### 1. Protect the redirect path — implemented
 
-The redirect response should not wait for a visit insert and counter update. The API should publish a compact visit event to a durable queue and return the redirect immediately. Separate workers can batch visit inserts and update aggregate counters periodically.
+The redirect response does not wait for a visit insert and counter update. The API publishes a compact visit event to a Redis Stream after preparing the response. Separate workers batch visit inserts and aggregate counter updates, acknowledging events only after the transaction commits.
 
 This is the highest-priority improvement because the current implementation opens a database session and performs two writes for every successful redirect. At high redirect volume, that work consumes application capacity and database connections even though the user only needs a redirect response.
 
-#### 2. Cache popular redirects
+#### 2. Cache popular redirects — implemented with Redis
 
 Cache the stable mapping:
 
@@ -90,9 +90,9 @@ Cache the stable mapping:
 short_code -> original_url
 ```
 
-Redis or an edge/CDN cache should serve most redirect lookups without contacting PostgreSQL. The current service has no URL edit or delete operation, so cache invalidation is straightforward. Statistics may also be cached with a documented freshness window if slightly delayed counts are acceptable.
+Redis currently serves cached redirect lookups without contacting PostgreSQL on a hit. Redirect entries expire after 30 minutes of inactivity and their TTL resets on every hit, limiting memory growth while keeping popular links warm. The current service has no URL edit or delete operation, so redirect cache invalidation is straightforward. Statistics use a short TTL and are invalidated after committed analytics batches; a small freshness window is therefore explicit and acceptable.
 
-#### 3. Scale horizontally
+#### 3. Scale horizontally — validated by the V2 ramp test
 
 Add API instances behind a load balancer and scale based on measured CPU, request rate, error rate, p95/p99 latency, pool utilization, and PostgreSQL health. PostgreSQL and the connection budget must be sized for the total number of instances and workers.
 
@@ -133,13 +133,13 @@ I would pause the traffic ramp or enable load shedding if error rates increase, 
 
 ## Future improvement roadmap
 
-I recommend implementing the changes in this order:
+The remaining work is ordered as follows:
 
-1. Add observability for endpoint latency, connection-pool behavior, PostgreSQL health, and resource usage.
-2. Move redirect visit events to a durable queue and process them with separate workers.
-3. Batch visit inserts and aggregate counter updates.
-4. Remove unnecessary database round trips in URL creation.
-5. Add Redis or edge caching for redirect lookups.
+1. Run a sustained 1,000-RPS hold and capture Redis stream lag, worker retries, and database health.
+2. Tune the Redis batch size and worker count from measured queue lag and database capacity.
+3. Add idempotency keys for analytics events and a dead-letter workflow.
+4. Benchmark the sequence-based URL creation path under concurrent submissions.
+5. Evaluate edge/CDN caching for globally popular redirect links.
 6. Increase the API container to 2 CPUs and repeat the load test.
 7. Evaluate asynchronous database access if measurements still show worker saturation.
 8. Deploy multiple API instances and validate the total PostgreSQL connection budget.

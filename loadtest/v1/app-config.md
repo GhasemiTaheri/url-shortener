@@ -35,7 +35,7 @@ The service is a single FastAPI application backed by PostgreSQL. SQLAlchemy own
 | `app/infrastructure/models.py` | `short_urls` and `visits` SQLAlchemy models |
 | `app/settings.py` | Environment configuration and validation |
 | `alembic/versions/` | Database schema history (`0001`, `0002`) |
-| `loadtest/k6.js` | Constant-arrival-rate load test for shorten, stats, and redirect |
+| `k6.js` | Constant-arrival-rate load test for shorten, stats, and redirect |
 
 ## 3. HTTP request flows
 
@@ -179,7 +179,7 @@ The Docker entrypoint waits for a connectable PostgreSQL database, runs migratio
 
 ## 6. Load-test configuration at this archive point
 
-The test script is `loadtest/k6.js`. It creates one seed URL in `setup()` and shares its short code with the stats and redirect scenarios.
+The test script is `k6.js`. It creates one seed URL in `setup()` and shares its short code with the stats and redirect scenarios.
 
 | Variable | Default | Meaning |
 |---|---:|---|

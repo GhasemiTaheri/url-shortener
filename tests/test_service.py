@@ -1,17 +1,18 @@
-from unittest.mock import MagicMock, patch
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlalchemy.sql.dml import Update
+from sqlalchemy.sql.dml import Insert, Update
 
 from app.application.service import (
     URLCreationError,
     URLStorageError,
     create_or_get_url,
     make_code,
-    record_visit,
+    record_visits_batch,
 )
-from app.infrastructure.models import ShortURL, Visit
+from app.infrastructure.models import ShortURL, ShortURLCounter
 
 
 def test_make_code_encodes_database_id_as_base62():
@@ -24,124 +25,142 @@ def test_make_code_encodes_database_id_as_base62():
 
 def test_create_or_get_url_assigns_code_and_commits():
     session = MagicMock()
+    session.scalar = AsyncMock(return_value=62)
+    session.commit = AsyncMock()
 
-    def assign_database_id():
-        session.add.call_args.args[0].id = 62
-
-    session.flush.side_effect = assign_database_id
-
-    result = create_or_get_url(session, "https://example.com/article")
+    result = asyncio.run(create_or_get_url(session, "https://example.com/article"))
 
     assert isinstance(result, ShortURL)
+    assert isinstance(result.counter, ShortURLCounter)
     assert result.original_url == "https://example.com/article"
     assert result.short_code == "10"
-    session.flush.assert_called_once_with()
-    session.commit.assert_called_once_with()
-    session.refresh.assert_called_once_with(result)
+    session.scalar.assert_awaited_once()
+    session.commit.assert_awaited_once_with()
+    session.refresh.assert_not_called()
 
 
 def test_create_or_get_url_returns_existing_url_after_concurrent_conflict():
     session = MagicMock()
+    session.scalar = AsyncMock(return_value=7)
+    session.commit = AsyncMock(
+        side_effect=IntegrityError("insert", {}, Exception("duplicate"))
+    )
+    session.rollback = AsyncMock()
     existing = ShortURL(
         id=7,
         original_url="https://example.com/article",
         short_code="7",
     )
-    session.flush.side_effect = IntegrityError("insert", {}, Exception("duplicate"))
 
     with patch(
         "app.application.service.get_short_url_by_original_url",
-        return_value=existing,
+        new=AsyncMock(return_value=existing),
     ) as lookup:
-        result = create_or_get_url(session, existing.original_url)
+        result = asyncio.run(create_or_get_url(session, existing.original_url))
 
     assert result is existing
-    session.rollback.assert_called_once_with()
-    session.commit.assert_not_called()
-    lookup.assert_called_once_with(session, existing.original_url)
+    session.rollback.assert_awaited_once_with()
+    lookup.assert_awaited_once_with(session, existing.original_url)
 
 
 def test_create_or_get_url_raises_creation_error_when_conflict_has_no_existing_row():
     session = MagicMock()
-    session.flush.side_effect = IntegrityError("insert", {}, Exception("duplicate"))
+    session.scalar = AsyncMock(return_value=7)
+    session.commit = AsyncMock(
+        side_effect=IntegrityError("insert", {}, Exception("duplicate"))
+    )
+    session.rollback = AsyncMock()
 
     with (
         patch(
             "app.application.service.get_short_url_by_original_url",
-            return_value=None,
+            new=AsyncMock(return_value=None),
         ),
         pytest.raises(URLCreationError),
     ):
-        create_or_get_url(session, "https://example.com/missing")
+        asyncio.run(create_or_get_url(session, "https://example.com/missing"))
 
-    session.rollback.assert_called_once_with()
+    session.rollback.assert_awaited_once_with()
 
 
 def test_create_or_get_url_wraps_database_failure():
     session = MagicMock()
-    session.flush.side_effect = SQLAlchemyError("database unavailable")
+    session.scalar = AsyncMock(return_value=7)
+    session.commit = AsyncMock(side_effect=SQLAlchemyError("database unavailable"))
+    session.rollback = AsyncMock()
 
     with pytest.raises(URLStorageError):
-        create_or_get_url(session, "https://example.com/article")
+        asyncio.run(create_or_get_url(session, "https://example.com/article"))
 
-    session.rollback.assert_called_once_with()
-    session.commit.assert_not_called()
+    session.rollback.assert_awaited_once_with()
+
+
+def test_create_or_get_url_wraps_sequence_allocation_failure():
+    session = MagicMock()
+    session.scalar = AsyncMock(side_effect=SQLAlchemyError("database unavailable"))
+    session.rollback = AsyncMock()
+
+    with pytest.raises(URLStorageError):
+        asyncio.run(create_or_get_url(session, "https://example.com/article"))
+
+    session.rollback.assert_awaited_once_with()
+    session.add.assert_not_called()
 
 
 def test_create_or_get_url_wraps_lookup_failure_after_conflict():
     session = MagicMock()
-    session.flush.side_effect = IntegrityError("insert", {}, Exception("duplicate"))
+    session.scalar = AsyncMock(return_value=7)
+    session.commit = AsyncMock(
+        side_effect=IntegrityError("insert", {}, Exception("duplicate"))
+    )
+    session.rollback = AsyncMock()
 
     with (
         patch(
             "app.application.service.get_short_url_by_original_url",
-            side_effect=SQLAlchemyError("database unavailable"),
+            new=AsyncMock(side_effect=SQLAlchemyError("database unavailable")),
         ),
         pytest.raises(URLStorageError),
     ):
-        create_or_get_url(session, "https://example.com/article")
+        asyncio.run(create_or_get_url(session, "https://example.com/article"))
 
-    session.rollback.assert_called_once_with()
+    session.rollback.assert_awaited_once_with()
 
 
-def test_record_visit_inserts_visit_and_atomically_increments_counter():
+def test_record_visits_batch_bulk_inserts_and_updates_counters_once():
     session = MagicMock()
-    session.execute.return_value.rowcount = 1
-    session_factory = MagicMock()
-    session_factory.return_value.__enter__.return_value = session
+    session.execute = AsyncMock(side_effect=[MagicMock(), MagicMock()])
+    session.commit = AsyncMock()
 
-    record_visit(session_factory, short_url_id=42, ip_address="192.0.2.10")
+    asyncio.run(
+        record_visits_batch(
+            session,
+            [(42, "192.0.2.10"), (42, "192.0.2.11"), (7, None)],
+        )
+    )
 
-    visit = session.add.call_args.args[0]
-    assert isinstance(visit, Visit)
-    assert visit.short_url_id == 42
-    assert visit.ip_address == "192.0.2.10"
-    statement = session.execute.call_args.args[0]
-    assert isinstance(statement, Update)
-    session.commit.assert_called_once_with()
-    session.rollback.assert_not_called()
+    assert session.execute.await_count == 2
+    visit_insert, counter_update = (
+        call.args[0] for call in session.execute.await_args_list
+    )
+    assert isinstance(visit_insert, Insert)
+    assert isinstance(counter_update, Update)
+    assert session.execute.await_args_list[0].args[1] == [
+        {"short_url_id": 42, "ip_address": "192.0.2.10"},
+        {"short_url_id": 42, "ip_address": "192.0.2.11"},
+        {"short_url_id": 7, "ip_address": None},
+    ]
+    session.commit.assert_awaited_once_with()
 
 
-def test_record_visit_rolls_back_when_short_url_was_not_updated():
+def test_record_visits_batch_rolls_back_when_bulk_write_fails():
     session = MagicMock()
-    session.execute.return_value.rowcount = 0
-    session_factory = MagicMock()
-    session_factory.return_value.__enter__.return_value = session
-
-    record_visit(session_factory, short_url_id=404, ip_address=None)
-
-    session.rollback.assert_called_once_with()
-    session.commit.assert_not_called()
-
-
-def test_record_visit_rolls_back_and_reraises_database_failure():
-    session = MagicMock()
-    session.execute.side_effect = RuntimeError("database unavailable")
-    session_factory = MagicMock()
-    session_factory.return_value.__enter__.return_value = session
+    session.execute = AsyncMock(side_effect=RuntimeError("database unavailable"))
+    session.rollback = AsyncMock()
+    session.commit = AsyncMock()
 
     with pytest.raises(RuntimeError, match="database unavailable"):
-        record_visit(session_factory, short_url_id=42, ip_address=None)
+        asyncio.run(record_visits_batch(session, [(42, None)]))
 
-    session.rollback.assert_called_once_with()
-    session.commit.assert_not_called()
+    session.rollback.assert_awaited_once_with()
+    session.commit.assert_not_awaited()

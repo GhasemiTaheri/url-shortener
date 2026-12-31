@@ -1,15 +1,18 @@
 .env
+.env.*
+observe_stack
 .git
 .gitignore
 .venv
 __pycache__
+*.log
 .pytest_cache
 .ruff_cache
+loadtest
+htmlcov
+*.egg-info
 *.pyc
 url_shortener.db
 tests
-AGENTS.md
 README.md
-Senior Backend Task.md
 docs
-codex/

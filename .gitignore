@@ -232,6 +232,3 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 .idea/
-.codex/
-AGENTS.md
-Senior Backend Task.md

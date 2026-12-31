@@ -17,5 +17,19 @@ until python -c 'import os; from sqlalchemy import create_engine; engine = creat
     sleep "$DB_RETRY_INTERVAL"
 done
 
-alembic upgrade head
-exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+if [ "${1:-api}" = "migrate" ]; then
+    exec alembic upgrade head
+fi
+
+if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+    alembic upgrade head
+fi
+
+if [ "${1:-api}" = "worker" ]; then
+    exec python -m app.analytics_worker
+fi
+
+exec uvicorn app.main:app \
+    --host 0.0.0.0 \
+    --port 8000 \
+    --workers "${UVICORN_WORKERS:-1}"

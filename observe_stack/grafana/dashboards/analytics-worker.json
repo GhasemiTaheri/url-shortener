@@ -1,0 +1,56 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Events Processed per Second",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{"expr": "rate(url_shortener_analytics_events_total{job=\"url-shortener-analytics-worker\"}[5m])", "legendFormat": "events/sec"}],
+      "fieldConfig": {"defaults": {"unit": "ops", "min": 0}}
+    },
+    {
+      "type": "timeseries",
+      "title": "Batches by Result",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{"expr": "rate(url_shortener_analytics_batches_total{job=\"url-shortener-analytics-worker\"}[5m])", "legendFormat": "{{result}}"}],
+      "fieldConfig": {"defaults": {"unit": "ops", "min": 0}}
+    },
+    {
+      "type": "timeseries",
+      "title": "Batch Processing p95 Latency",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [{"expr": "histogram_quantile(0.95, rate(url_shortener_analytics_batch_duration_seconds_bucket{job=\"url-shortener-analytics-worker\"}[5m]))", "legendFormat": "p95"}],
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0}}
+    },
+    {
+      "type": "timeseries",
+      "title": "Average Batch Processing Latency",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [{"expr": "rate(url_shortener_analytics_batch_duration_seconds_sum{job=\"url-shortener-analytics-worker\"}[5m]) / clamp_min(rate(url_shortener_analytics_batch_duration_seconds_count{job=\"url-shortener-analytics-worker\"}[5m]), 1)", "legendFormat": "average"}],
+      "fieldConfig": {"defaults": {"unit": "s", "min": 0}}
+    },
+    {
+      "type": "timeseries",
+      "title": "Worker CPU",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+      "targets": [{"expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service=\"analytics-worker\"}[5m]))", "legendFormat": "{{container_label_com_docker_compose_service}}"}],
+      "fieldConfig": {"defaults": {"unit": "percentunit", "min": 0}}
+    },
+    {
+      "type": "timeseries",
+      "title": "Worker Memory",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+      "targets": [{"expr": "container_memory_working_set_bytes{container_label_com_docker_compose_service=\"analytics-worker\"}", "legendFormat": "{{container_label_com_docker_compose_service}}"}],
+      "fieldConfig": {"defaults": {"unit": "bytes", "min": 0}}
+    }
+  ],
+  "refresh": "15s",
+  "schemaVersion": 39,
+  "tags": ["analytics", "worker", "url-shortener", "observability"],
+  "time": {"from": "now-1h", "to": "now"},
+  "title": "URL Shortener Analytics Worker",
+  "uid": "url-shortener-analytics-worker",
+  "version": 1
+}

@@ -15,7 +15,7 @@ The instance handled 100 RPS successfully. At 200 RPS, the application became sa
 
 ## Test command
 
-The tests used the Grafana k6 script at `../k6.js` with a two-minute duration and this traffic mix:
+The tests used the Grafana k6 script at `k6.js` with a two-minute duration and this traffic mix:
 
 | Total target | `/shorten` | `/stats` | Redirect |
 |---:|---:|---:|---:|

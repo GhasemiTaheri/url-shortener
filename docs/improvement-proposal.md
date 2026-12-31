@@ -12,15 +12,19 @@ The load tests showed that the main bottleneck is the API instance rather than P
 
 The instance handled 100 RPS successfully but became saturated below 200 RPS.
 
-## Recommended improvements
+## Improvement status
 
-### 1. Move redirect analytics out of the request path
+The queue, batch-write, sequence-allocation, and Redis-cache improvements in this document are implemented in the current branch. As measured in [the V2 load-test report](../loadtest/v2/report.md), three API replicas completed a short ramp to 1,000 RPS with no HTTP failures. That result is a ramp result, not a sustained capacity guarantee; the remaining recommendations below are follow-up work.
 
-Every redirect currently creates a background task that opens a database session, inserts a visit, and updates the aggregate counter. At high redirect traffic, this still consumes application threads and database connections.
+## Recommended improvements and remaining work
 
-Use Redis, RabbitMQ, or Kafka to queue visit events. A separate worker can batch visit inserts and counter updates. Aggregate counters can also be updated periodically instead of once per redirect.
+### 1. Move redirect analytics out of the request path — implemented with Redis
 
-This is the highest-impact improvement for the current design.
+The API now publishes each redirect visit to a Redis Stream after preparing the response. A separate analytics worker consumes the stream and inserts the visit plus atomically increments the aggregate counter in PostgreSQL. This removes database writes from the redirect request process.
+
+Redis Streams are used for the current implementation. The worker consumes events in batches, bulk inserts visit rows, applies all counter increments with one `UPDATE ... CASE` statement, and acknowledges events only after the PostgreSQL transaction commits. It can reclaim pending events after a worker failure. Future improvements can add idempotency keys and move Redis to a managed highly available deployment.
+
+This remains the highest-impact improvement for the original design and should be re-benchmarked before the next scaling change.
 
 ### 2. Use asynchronous database access
 
@@ -34,24 +38,24 @@ Consider:
 
 This improves concurrent request handling and resource usage. It does not make PostgreSQL queries inherently faster, so it should be combined with query and database optimization.
 
-### 3. Remove unnecessary database round trips
+### 3. Remove unnecessary database round trips — implemented
 
-URL creation currently performs an insert/flush, assigns the Base62 code, commits, and refreshes the object. The `refresh()` is likely unnecessary because the generated ID and assigned code are already available after the commit.
+URL creation now allocates the PostgreSQL ID sequence before insertion, computes the Base62 code in Python, and inserts the URL with both `id` and `short_code` already populated. The unnecessary post-insert code update and `refresh()` round trip have been removed.
 
-For a stronger design, use a PostgreSQL sequence to generate the ID before insertion, calculate the Base62 code, and insert both values in one statement. Then `short_code` can remain `NOT NULL` without a temporary nullable state.
+The schema migration now enforces `short_code NOT NULL`. Sequence gaps caused by concurrent duplicate submissions are expected and are preferable to an additional update round trip.
 
-### 4. Cache read-heavy endpoints
+### 4. Cache read-heavy endpoints — implemented with Redis
 
-`/stats` and redirect lookups are read-heavy and short codes are stable. Redis can cache:
+`/stats` and redirect lookups are read-heavy and short codes are stable. The API now uses Redis for:
 
 ```text
 short_code -> original_url
 short_code -> visit_count or statistics
 ```
 
-The redirect path could then avoid PostgreSQL for most requests. Cache invalidation is simple while the API has no URL edit or delete operation.
+Redirect records use a 30-minute sliding TTL: entries expire after inactivity and the TTL resets on every cache hit. Statistics use a short TTL and are invalidated after the analytics worker commits a batch. This keeps redirect lookups off PostgreSQL while limiting Redis memory growth and accepting a small, explicit eventual-consistency window for statistics. Redis failures are handled as cache misses so PostgreSQL remains the source of truth.
 
-### 5. Account for workers when sizing pools
+### 5. Account for workers when sizing pools — implemented as a deployment constraint
 
 The 20-connection limit is per process, not necessarily per container:
 
