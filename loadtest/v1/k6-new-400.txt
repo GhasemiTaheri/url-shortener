@@ -1,0 +1,335 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: loadtest/k6.js
+        output: -
+
+     scenarios: (100.00%) 3 scenarios, 1500 max VUs, 2m30s max duration (incl. graceful stop):
+              * redirect: 182.00 iterations/s for 2m0s (maxVUs: 100-500, exec: redirect, gracefulStop: 30s)
+              * shorten: 36.00 iterations/s for 2m0s (maxVUs: 100-500, exec: shorten, gracefulStop: 30s)
+              * stats: 182.00 iterations/s for 2m0s (maxVUs: 100-500, exec: stats, gracefulStop: 30s)
+
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+time="2026-12-31T20:24:35+03:30" level=info msg="[k6-reporter v3.0.4] Generating HTML summary report, with theme: default" source=console
+     data_received[2m.............:[0m [36m0 B[0m   [36;2m0 B/s[0m
+     data_sent[2m.................:[0m [36m172 B[0m [36;2m2.866634520227157 B/s[0m
+     http_req_duration[2m.........:[0m avg=[36m0s[0m min=[36m0s[0m med=[36m0s[0m max=[36m0s[0m p(90)=[36m0s[0m p(95)=[36m0s[0m
+     [32m✓[0m { endpoint:redirect }[2m...:[0m avg=[36m0s[0m min=[36m0s[0m med=[36m0s[0m max=[36m0s[0m p(90)=[36m0s[0m p(95)=[36m0s[0m
+     [32m✓[0m { endpoint:shorten }[2m....:[0m avg=[36m0s[0m min=[36m0s[0m med=[36m0s[0m max=[36m0s[0m p(90)=[36m0s[0m p(95)=[36m0s[0m
+     [32m✓[0m { endpoint:stats }[2m......:[0m avg=[36m0s[0m min=[36m0s[0m med=[36m0s[0m max=[36m0s[0m p(90)=[36m0s[0m p(95)=[36m0s[0m
+     http_req_failed[2m...........:[0m [36m0.00%[0m [36;2m✓ 0[0m                   [36;2m✗ 0[0m    
+     [32m✓[0m { endpoint:redirect }[2m...:[0m [36m0.00%[0m [36;2m✓ 0[0m                   [36;2m✗ 0[0m    
+     [32m✓[0m { endpoint:shorten }[2m....:[0m [36m0.00%[0m [36;2m✓ 0[0m                   [36;2m✗ 0[0m    
+     [32m✓[0m { endpoint:stats }[2m......:[0m [36m0.00%[0m [36;2m✓ 0[0m                   [36;2m✗ 0[0m    
+     vus[2m.......................:[0m [36m0[0m     [36;2mmin=0[0m                 [36;2mmax=0[0m  
+     vus_max[2m...................:[0m [36m300[0m   [36;2mmin=300[0m               [36;2mmax=300[0m
+Run        [ 100% ] setup()
+redirect   [   0% ]
+shorten    [   0% ]
+stats      [   0% ]
+time="2026-12-31T20:24:36+03:30" level=error msg="setup() execution timed out after 60 seconds" hint="You can increase the time limit via the setupTimeout option"
